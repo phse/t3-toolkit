@@ -48,6 +48,7 @@ dependencies {
         }
         bundledPlugin("com.jetbrains.php")
         bundledPlugin("org.jetbrains.plugins.yaml")
+        bundledModule("intellij.spellchecker")
         // Ab 2026.3 ist XML ein eigenes Plugin - beim Bau gegen eine lokale 2026.3 mitnehmen
         if (platformLocalPath != null && file("$platformLocalPath/Contents/plugins/xml-plugin").isDirectory) bundledPlugin("com.intellij.xml")
         testFramework(TestFrameworkType.Platform)
@@ -62,6 +63,16 @@ intellijPlatform {
             untilBuild = provider { null }
         }
         changeNotes = """
+            <h3>1.5.0</h3>
+            <ul>
+              <li>Fluid: syntax errors in inline expressions are marked - an unclosed <code>{</code> or string, a missing or extra
+                  <code>)</code> (Fluid would print such an expression as plain text).</li>
+              <li>Fluid: the matching brace or parenthesis of an inline expression is highlighted at the caret.</li>
+              <li>TypoScript: type hints in comments (<code># @var plugin.tx_shop.settings.title stdWrap</code>, relative to the
+                  block with <code>@var .tx_shop TEXT</code>) for completion where the type is not set by an assignment; types are
+                  completed and unknown types marked.</li>
+              <li>TypoScript: spell checking in comments.</li>
+            </ul>
             <h3>1.4.1</h3>
             <ul>
               <li>Clearer plugin description for TYPO3 Fluid templates and components.</li>
@@ -164,6 +175,8 @@ val prepareScreenshotProject = tasks.register<Sync>("prepareScreenshotProject") 
 
 tasks.runIde {
     jvmArgs("-Didea.trust.all.projects=true")
+    // Fester MCP-Port der Sandbox (wie Handoff), damit Claude Code Prüfungen und Probleme der Sandbox abfragen kann
+    jvmArgs("-Didea.mcp.server.force.port=" + (providers.gradleProperty("sandboxMcpPort").orNull ?: "64499"))
     if (screenshotDir != null) {
         dependsOn(prepareScreenshotProject)
         args(screenshotProjectDir)

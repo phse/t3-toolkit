@@ -82,7 +82,21 @@ class TsCompletionContributor : CompletionContributor() {
                 }
             }
             TsTokens.INCLUDE -> ExtPathCompletion.complete(project, lineBefore, result, setOf("typoscript", "tsconfig", "txt"))
+            TsTokens.COMMENT, TsTokens.BLOCK_COMMENT -> {
+                // # @var lib.x <Typ>
+                val m = VAR_TYPE.find(lineBefore) ?: return
+                val matcher = result.withPrefixMatcher(m.groupValues[1])
+                TsVarAnnotations.offeredTypes().forEach { t ->
+                    matcher.addElement(LookupElementBuilder.create(t).withIcon(AllIcons.Nodes.Type)
+                        .withTailText(TsRef.contentObjects[t]?.let { "  $it" }, true))
+                }
+                matcher.stopHere()
+            }
         }
+    }
+
+    private companion object {
+        val VAR_TYPE = Regex("""@var[ \t]+\S+[ \t]+([A-Za-z_:]*)$""")
     }
 
     private fun completePath(project: Project, kind: TsKind, path: TsObjectPath, segment: com.intellij.psi.PsiElement, typed: String, result: CompletionResultSet) {

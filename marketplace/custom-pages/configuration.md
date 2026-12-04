@@ -28,7 +28,9 @@ colour Fluid expressions - disable one of them.
 | File types | `.typoscript`, `.tsconfig`, `.t3s`, `setup.txt`, `constants.txt`, `ext_typoscript_setup.txt` |
 | Syntax | TYPO3 v12+: one statement per line; text after `{`, `}`, `>`, a copy source or a condition is a comment; multi-line values end at a line starting with `)` |
 | Kinds | constants: file name contains `constants`; TSconfig: `.tsconfig`, `pagets`/`userts` in the name or a `TsConfig` folder; everything else is setup |
-| Types | from `= TYPE` (also `PAGE`, `CONFIG`), copies and references (`<`, `=<`, also relative `.x`), data processors by alias or class; otherwise from the parent's property |
+| Types | from `= TYPE` (also `PAGE`, `CONFIG`), copies and references (`<`, `=<`, also relative `.x`), data processors by alias or class, type hints in comments; otherwise from the parent's property |
+| Type hints | `# @var plugin.tx_shop.settings.title stdWrap` (also `//` and `/* */`, the type is case-insensitive); inside a block `@var .tx_shop TEXT` is relative to the block. A hint wins over a derived type. Unknown types and hints without a type are warnings |
+| Spell checking | comments are checked by the IDE's spell checker; type hints are skipped |
 | Reference | PAGE, CONFIG, all content objects (TEXT, COA, FLUIDTEMPLATE, PAGEVIEW, CONTENT, RECORDS, FILES, IMAGE, HMENU, USER …), stdWrap, typolink, if, select, imgResource, parseFunc, data processors (menu, files, database-query, split, gallery …), plugin configuration (view, persistence, settings), TSconfig (mod, TCEFORM, TCEMAIN, TCAdefaults, options) |
 | Constants `{$…}` | constants files and site settings: `Configuration/Sets/*/settings.definitions.yaml`, `settings.yaml` of sets and sites |
 | `@import` | `EXT:` and relative paths (`./`, `../`), `*` patterns; a pattern only needs its folder to exist |
@@ -56,6 +58,11 @@ Fluid namespace or `<f:` tag). Not touched: `{{ … }}` (Vue, Angular), `${…}`
 expression is clearly Fluid (`{settings.url}`, `{x -> f:y()}`). Variables offered after `{` come from `f:for`/`f:variable`/
 `f:alias`, component parameters, `f:render` arguments of partials, the Extbase action (`assign()`, `assignMultiple()`) and
 TypoScript (`variables`, `dataProcessing … as`).
+
+At the caret, the matching `{`/`}` or `(`/`)` of an expression is highlighted. *Fluid: syntax error in inline expression*
+(warning, can be turned off under *Inspections | T3 Toolkit*) marks an unclosed `{` or string and a missing or extra `)` -
+Fluid would print such an expression as plain text. An open `{` only counts when it clearly starts Fluid (`{item.title`,
+`{f:x(`, `{x ->`, or a name right before the next tag); `<f:comment>`, CDATA and JavaScript are skipped.
 
 Extbase actions: `Vendor\Ext\Controller\FooController::listAction()` ↔ `Resources/Private/Templates/Foo/List.html`
 (own extension and TypoScript template root paths).

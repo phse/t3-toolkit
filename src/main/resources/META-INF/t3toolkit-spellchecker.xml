@@ -1,0 +1,5 @@
+<idea-plugin>
+    <extensions defaultExtensionNs="com.intellij">
+        <spellchecker.support language="T3Toolkit.TypoScript" implementationClass="app.heckit.ide.t3toolkit.typoscript.TsSpellcheckingStrategy"/>
+    </extensions>
+</idea-plugin>

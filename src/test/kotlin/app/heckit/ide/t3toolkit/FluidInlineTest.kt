@@ -160,6 +160,49 @@ class FluidInlineTest : BasePlatformTestCase() {
         assertEquals(listOf(text.indexOf("{f"), text.lastIndexOf("}")), pair(text.indexOf("{f")))
         assertEquals(listOf(text.indexOf("{a"), text.indexOf("})")), pair(text.indexOf("{a")))
         assertEquals(listOf(text.indexOf("("), text.indexOf(")")), pair(text.indexOf(")")))
+
+        // Wie im Editor: Hervorhebung beim Bewegen des Cursors (Identifier-Highlighting im Hintergrund)
+        com.intellij.codeInsight.daemon.impl.IdentifierHighlighterPassFactory.doWithIdentifierHighlightingEnabled(project) {
+            myFixture.editor.caretModel.moveToOffset(0)
+            myFixture.doHighlighting()
+            myFixture.editor.caretModel.moveToOffset(text.indexOf("{a"))
+            com.intellij.codeInsight.daemon.impl.IdentifierHighlighterPassFactory.waitForIdentifierHighlighting(myFixture.editor)
+        }
+        val marked = myFixture.editor.markupModel.allHighlighters
+            .mapNotNull { com.intellij.codeInsight.daemon.impl.HighlightInfo.fromRangeHighlighter(it) }
+            .filter { it.type == com.intellij.codeInsight.daemon.impl.HighlightInfoType.ELEMENT_UNDER_CARET_READ }
+            .map { it.startOffset.toString() + text.substring(it.startOffset, it.endOffset) }
+        assertEquals(listOf(text.indexOf("{a").toString() + "{", text.indexOf("})").toString() + "}"), marked.sorted())
+    }
+
+    fun testSyntaxProblems() {
+        fun problems(text: String, strict: Boolean = false, inText: Boolean = true) =
+            FluidInline.syntaxProblems(text, 0, text.length, strict, inText).map { text.substring(it.start, it.end) to it.message.substringBefore(" ") }
+        assertEquals(emptyList<Any>(), problems("{f:render(arguments: {a: b})} {item.title -> f:format.case(mode: 'upper')} {x}"))
+        assertEquals(listOf("f:format.date(" to "Missing"), problems("{f:format.date(date: item.date}"))
+        assertEquals(listOf(")" to "Unexpected"), problems("{f:count(subject: items))}"))
+        assertEquals(listOf("{" to "Fluid"), problems("{item.title "))
+        assertEquals(listOf("'" to "String"), problems("{f:translate(key: 'label)}"))
+        // Kein Fluid: lose Klammern im Text, JavaScript, Wörter im Attribut
+        assertEquals(emptyList<Any>(), problems("Use { and } or {name later"))
+        assertEquals(emptyList<Any>(), problems("function x() { return {a: (1}; }", strict = true))
+        assertEquals(emptyList<Any>(), problems("{cls", inText = false))
+        assertEquals(listOf("{" to "Fluid"), problems("{item"))
+    }
+
+    fun testSyntaxInspection() {
+        setUpExtension()
+        val f = myFixture.addFileToProject(tpl + "L.html", """
+            <p>{item.title</p>
+            <a href="{f:uri.page(pageUid: 1}">x</a>
+            <f:comment>{broken.one</f:comment>
+            <script>if (a) { run(); }</script>
+            <p>{f:count(subject: items))}</p>
+        """.trimIndent())
+        myFixture.configureFromExistingVirtualFile(f.virtualFile)
+        myFixture.enableInspections(app.heckit.ide.t3toolkit.fluid.FluidSyntaxInspection())
+        val found = myFixture.doHighlighting().filter { it.inspectionToolId == "T3FluidSyntax" }.map { it.text }
+        assertEquals(listOf("{", "f:uri.page(", ")"), found)
     }
 
     fun testUnboundFluidPrefixNotReported() {

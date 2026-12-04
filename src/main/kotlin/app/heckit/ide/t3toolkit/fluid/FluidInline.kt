@@ -19,6 +19,9 @@ object FluidInline {
     /** Ausdruck von `{` bis einschließlich `}` (absolute Offsets, [end] exklusiv). */
     data class Expression(val start: Int, val end: Int)
 
+    /** Syntaxfehler in einem Ausdruck (absolute Offsets, [end] exklusiv). */
+    data class Problem(val start: Int, val end: Int, val message: String)
+
     private val KEYWORDS = setOf("true", "false", "null", "and", "or", "not", "namespace")
     private val STRICT_ACCESSOR = Regex("""[A-Za-z_][A-Za-z0-9_.]*""")
     private val VIEWHELPER_CALL = Regex("""[A-Za-z0-9_]+:[A-Za-z0-9_.]+\s*\(""")
@@ -49,6 +52,91 @@ object FluidInline {
         // {{ … }} (Vue, Angular) und ${…} (JavaScript) sind kein Fluid
         if (next == '{' || (i > 0 && (text[i - 1] == '{' || text[i - 1] == '$'))) return false
         return next.isLetter() || next == '_' || next == '\'' || next == '"'
+    }
+
+    /**
+     * Syntaxfehler zwischen [from] und [to]: nicht geschlossene `{` bzw. Strings und Klammern `(`/`)`, die nicht zueinander
+     * passen. [strict] (Skripte, Styles): nur Klammern in eindeutigen Ausdrücken, offene `{` sind dort JavaScript bzw. CSS.
+     * [inText]: Text zwischen Tags - dort gilt auch `{item` direkt vor dem nächsten Tag als offener Ausdruck.
+     */
+    fun syntaxProblems(text: CharSequence, from: Int, to: Int, strict: Boolean = false, inText: Boolean = true): List<Problem> {
+        val result = ArrayList<Problem>()
+        var i = from
+        while (i < to) {
+            if (text[i] != '{' || !isStart(text, i, to)) { i++; continue }
+            val end = matchingEnd(text, i, to)
+            if (end < 0) {
+                if (!strict && looksLikeFluid(text, i + 1, to, inText)) {
+                    val quote = unclosedQuote(text, i, to)
+                    result += if (quote != null) Problem(quote, quote + 1, "String is not closed - Fluid prints the expression as text")
+                    else Problem(i, i + 1, "Fluid expression is not closed: missing '}' - Fluid prints it as text")
+                }
+                i++
+                continue
+            }
+            if (!strict || isClearlyFluid(text.subSequence(i + 1, end - 1))) {
+                parenProblems(text, i, end, result)
+                i = end
+            } else i++
+        }
+        return result
+    }
+
+    private val FLUID_PROPERTY = Regex("""^\s*[A-Za-z_]\w*(\.\w+)+""")
+    private val FLUID_CALL = Regex("""^\s*[A-Za-z_]\w*:[A-Za-z][\w.]*\s*\(""")
+    private val FLUID_CHAIN = Regex("""^\s*[A-Za-z_][\w.]*\s*->""")
+    private val FLUID_NAME_ONLY = Regex("""^[A-Za-z_][\w.]*\s*$""")
+
+    /** Ob der Text hinter einem offenen `{` eindeutig ein Fluid-Ausdruck ist (und nicht Text mit einer losen Klammer). */
+    private fun looksLikeFluid(text: CharSequence, start: Int, to: Int, inText: Boolean): Boolean {
+        val tail = text.subSequence(start, minOf(to, start + 200))
+        return FLUID_PROPERTY.containsMatchIn(tail) || FLUID_CALL.containsMatchIn(tail) || FLUID_CHAIN.containsMatchIn(tail) ||
+            inText && start + 200 >= to && FLUID_NAME_ONLY.matches(tail)
+    }
+
+    /** Anfang eines Strings ab [start], der bis [to] nicht geschlossen wird. */
+    private fun unclosedQuote(text: CharSequence, start: Int, to: Int): Int? {
+        var j = start
+        while (j < to) {
+            val c = text[j]
+            if (c == '\'' || c == '"') {
+                val open = j
+                j++
+                while (j < to && text[j] != c) { if (text[j] == '\\') j++; j++ }
+                if (j >= to) return open
+            }
+            j++
+        }
+        return null
+    }
+
+    /** `(` ohne `)` und `)` ohne `(` im Ausdruck von [start] bis [end]. */
+    private fun parenProblems(text: CharSequence, start: Int, end: Int, result: MutableList<Problem>) {
+        val stack = ArrayList<Int>()
+        fun missing(open: Int) {
+            var s = open
+            while (s > start + 1 && (text[s - 1].isLetterOrDigit() || text[s - 1] in "_.:")) s--
+            val name = text.subSequence(s, open).toString()
+            result += Problem(s, open + 1, "Missing ')'" + if (name.isNotEmpty()) " after the arguments of $name" else "")
+        }
+        var j = start
+        while (j < end) {
+            when (val c = text[j]) {
+                '\'', '"' -> {
+                    j++
+                    while (j < end && text[j] != c) { if (text[j] == '\\') j++; j++ }
+                }
+                '\\' -> if (j + 1 < end && (text[j + 1] == '\'' || text[j + 1] == '"')) j = escapedStringEnd(text, j, end) - 1
+                '{', '(' -> stack += j
+                ')' -> if (stack.isNotEmpty() && text[stack.last()] == '(') stack.removeAt(stack.size - 1)
+                    else result += Problem(j, j + 1, "Unexpected ')'")
+                '}' -> {
+                    while (stack.isNotEmpty() && text[stack.last()] == '(') missing(stack.removeAt(stack.size - 1))
+                    if (stack.isNotEmpty()) stack.removeAt(stack.size - 1)
+                }
+            }
+            j++
+        }
     }
 
     private fun isClearlyFluid(content: CharSequence): Boolean {

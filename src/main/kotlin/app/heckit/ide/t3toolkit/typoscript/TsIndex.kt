@@ -3,6 +3,7 @@ package app.heckit.ide.t3toolkit.typoscript
 import com.intellij.openapi.project.DumbService
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.vfs.VirtualFile
+import com.intellij.psi.PsiComment
 import com.intellij.psi.PsiElement
 import com.intellij.psi.PsiManager
 import com.intellij.psi.search.GlobalSearchScope
@@ -42,13 +43,15 @@ data class TsDef(val offset: Int, val op: Int, val value: String) {
         const val UNSET = 4
         const val MODIFY = 5
         const val MULTILINE = 6
+        /** Typ-Hinweis im Kommentar (`# @var lib.x TEXT`), [value] = Typname. */
+        const val TYPE_HINT = 7
     }
 }
 
 /** Alle gesetzten Pfade aller TypoScript-Dateien: `s:page.10` → Stellen mit Operator und Wert. */
 class TsPathIndex : FileBasedIndexExtension<String, List<TsDef>>() {
     override fun getName(): ID<String, List<TsDef>> = NAME
-    override fun getVersion() = 1
+    override fun getVersion() = 2
     override fun dependsOnFileContent() = true
     override fun getInputFilter() = FileBasedIndex.InputFilter { it.fileType == TsFileType.INSTANCE }
     override fun getKeyDescriptor(): KeyDescriptor<String> = EnumeratorStringDescriptor.INSTANCE
@@ -66,6 +69,12 @@ class TsPathIndex : FileBasedIndexExtension<String, List<TsDef>>() {
         val prefix = TsKind.of(content.file.path).prefix
         val result = HashMap<String, MutableList<TsDef>>()
         PsiTreeUtil.processElements(file) { e ->
+            if (e is PsiComment) {
+                for (v in TsVarAnnotations.of(e)) {
+                    if (v.segments.isEmpty() || v.type == null) continue
+                    result.getOrPut(prefix + v.segments.joinToString(".")) { ArrayList() } += TsDef(v.pathRange.startOffset, TsDef.TYPE_HINT, v.type)
+                }
+            }
             if (e is TsStatement) {
                 val segments = e.fullSegments()
                 val target = e.path?.segmentElements?.lastOrNull()
@@ -147,6 +156,8 @@ object TsIndex {
     }
 
     /** Sprungziel einer Definition. */
-    fun element(project: Project, def: Def): PsiElement? =
-        PsiManager.getInstance(project).findFile(def.file)?.findElementAt(def.def.offset)?.parent
+    fun element(project: Project, def: Def): PsiElement? {
+        val leaf = PsiManager.getInstance(project).findFile(def.file)?.findElementAt(def.def.offset) ?: return null
+        return if (leaf is PsiComment) leaf else leaf.parent
+    }
 }

@@ -123,6 +123,45 @@ class TypoScriptTest : BasePlatformTestCase() {
         assertNotNull(file)
     }
 
+    fun testTypeHints() {
+        myFixture.addFileToProject("ext/hints.typoscript", """
+            # @var plugin.tx_shop.settings.title stdwrap
+            plugin {
+              /**
+               * Teaser of the shop
+               * @var .tx_shop.teaser TEXT
+               */
+              tx_shop.teaser.value = x
+            }
+        """.trimIndent())
+        assertEquals("stdWrap", TsTypes.typeOf(project, listOf("plugin", "tx_shop", "settings", "title"), TsKind.SETUP))
+        assertEquals("TEXT", TsTypes.typeOf(project, listOf("plugin", "tx_shop", "teaser"), TsKind.SETUP))
+        myFixture.configureByText("setup.typoscript", "plugin.tx_shop.teaser.<caret>")
+        val items = myFixture.completeBasic()?.map { it.lookupString }.orEmpty()
+        assertTrue(items.toString(), "value" in items && "wrap" in items)
+
+        // Typen im Kommentar vervollständigen, unbekannte melden
+        myFixture.configureByText("t.typoscript", "# @var lib.x FLUIDTEMP<caret>")
+        val types = myFixture.completeBasic()?.map { it.lookupString }
+        if (types == null) assertTrue(myFixture.editor.document.text.endsWith("FLUIDTEMPLATE")) else assertTrue(types.toString(), "FLUIDTEMPLATE" in types)
+        myFixture.configureByText("u.typoscript", "# @var lib.x NOPE\n# @var lib.y\n")
+        val warnings = myFixture.doHighlighting().filter { it.severity.name == "WARNING" }.map { it.description }
+        assertTrue(warnings.toString(), warnings.any { "Unknown TypoScript type 'NOPE'" in it } && warnings.any { "Type missing" in it })
+
+        // Rechtschreibprüfung: Kommentartext ja, Hinweis nein
+        val comment = PsiTreeUtil.findChildOfType(myFixture.configureByText("s.typoscript", "# Teaser @var lib.tx_shop TEXT text\nlib.a = 1\n"), com.intellij.psi.PsiComment::class.java)!!
+        val strategy = com.intellij.spellchecker.tokenizer.SpellcheckingStrategy.getSpellcheckingStrategy(comment)!!
+        val checked = ArrayList<String>()
+        @Suppress("UNCHECKED_CAST")
+        (strategy.getTokenizer(comment) as com.intellij.spellchecker.tokenizer.Tokenizer<com.intellij.psi.PsiElement>).tokenize(comment, object : com.intellij.spellchecker.tokenizer.TokenConsumer() {
+            override fun consumeToken(element: com.intellij.psi.PsiElement, text: String, useRename: Boolean, offset: Int,
+                                      rangeToCheck: com.intellij.openapi.util.TextRange, splitter: com.intellij.spellchecker.inspections.Splitter) {
+                checked += rangeToCheck.substring(text)
+            }
+        })
+        assertEquals(listOf("# Teaser ", " text"), checked)
+    }
+
     fun testCompletionInBlockAndRoot() {
         myFixture.configureByText("setup.typoscript", "page = PAGE\npage {\n  inc<caret>\n}\n")
         val items = myFixture.completeBasic().map { it.lookupString }

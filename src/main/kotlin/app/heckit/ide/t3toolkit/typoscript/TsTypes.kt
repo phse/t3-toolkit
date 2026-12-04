@@ -8,7 +8,8 @@ import java.util.concurrent.ConcurrentHashMap
 
 /**
  * Typ eines TypoScript-Objekts: ausdrücklich zugewiesen (`page.10 = FLUIDTEMPLATE`), übernommen per Kopie/Referenz
- * (`lib.a < lib.b`), Datenprozessor nach Alias/Klasse, sonst aus der Eigenschaft des Elternobjekts (`page.config` → CONFIG).
+ * (`lib.a < lib.b`), Datenprozessor nach Alias/Klasse, Typ-Hinweis im Kommentar (`# @var lib.x TEXT`), sonst aus der
+ * Eigenschaft des Elternobjekts (`page.config` → CONFIG).
  */
 object TsTypes {
     private const val NONE = "\u0000"
@@ -39,6 +40,8 @@ object TsTypes {
         val defs = TsIndex.definitions(project, kind, path)
         var copied: String? = null
         var processor: String? = null
+        // Ausdrücklicher Hinweis per Kommentar (`# @var lib.x TEXT`) geht vor
+        defs.firstNotNullOfOrNull { d -> d.def.value.takeIf { d.def.op == TsDef.TYPE_HINT }?.let { TsVarAnnotations.canonicalType(it) } }?.let { return it }
         for (d in defs) {
             when (d.def.op) {
                 TsDef.ASSIGN -> {

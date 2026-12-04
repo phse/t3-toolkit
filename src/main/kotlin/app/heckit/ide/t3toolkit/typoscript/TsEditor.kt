@@ -37,6 +37,8 @@ object TsColors {
     val CONSTANT = createTextAttributesKey("T3TS_CONSTANT", D.CONSTANT)
     val COMMENT = createTextAttributesKey("T3TS_COMMENT", D.LINE_COMMENT)
     val BLOCK_COMMENT = createTextAttributesKey("T3TS_BLOCK_COMMENT", D.BLOCK_COMMENT)
+    val DOC_TAG = createTextAttributesKey("T3TS_DOC_TAG", D.DOC_COMMENT_TAG)
+    val DOC_TAG_VALUE = createTextAttributesKey("T3TS_DOC_TAG_VALUE", D.DOC_COMMENT_TAG_VALUE)
     val BRACES = createTextAttributesKey("T3TS_BRACES", D.BRACES)
     val PARENTHESES = createTextAttributesKey("T3TS_PARENTHESES", D.PARENTHESES)
     val CONDITION = createTextAttributesKey("T3TS_CONDITION", D.METADATA)
@@ -91,6 +93,8 @@ class TsColorSettingsPage : ColorSettingsPage {
         AttributesDescriptor("Constant", TsColors.CONSTANT),
         AttributesDescriptor("Comment//Line comment", TsColors.COMMENT),
         AttributesDescriptor("Comment//Block comment", TsColors.BLOCK_COMMENT),
+        AttributesDescriptor("Comment//Type hint (@var)", TsColors.DOC_TAG),
+        AttributesDescriptor("Comment//Type hint path", TsColors.DOC_TAG_VALUE),
         AttributesDescriptor("Braces", TsColors.BRACES),
         AttributesDescriptor("Parentheses", TsColors.PARENTHESES),
         AttributesDescriptor("Condition", TsColors.CONDITION),
@@ -119,6 +123,7 @@ class TsColorSettingsPage : ColorSettingsPage {
         }
 
         /* Footer */
+        # <tag>@var</tag> <tagv>lib.footer</tagv> COA
         lib.footer < lib.content
         lib.classes := addToList(footer)
         lib.text (
@@ -130,7 +135,9 @@ class TsColorSettingsPage : ColorSettingsPage {
           page.<num>10</num>.<prop>templateName</prop> = Booking
         [END]
     """.trimIndent()
-    override fun getAdditionalHighlightingTagToDescriptorMap() = mapOf("prop" to TsColors.PROPERTY, "num" to TsColors.NUMBER)
+    override fun getAdditionalHighlightingTagToDescriptorMap() = mapOf(
+        "prop" to TsColors.PROPERTY, "num" to TsColors.NUMBER, "tag" to TsColors.DOC_TAG, "tagv" to TsColors.DOC_TAG_VALUE,
+    )
     override fun getAttributeDescriptors() = descriptors
     override fun getColorDescriptors(): Array<ColorDescriptor> = ColorDescriptor.EMPTY_ARRAY
     override fun getDisplayName() = "TypoScript"

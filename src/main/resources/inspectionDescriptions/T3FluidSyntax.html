@@ -1,0 +1,5 @@
+<html><body>Reports syntax errors in Fluid inline expressions: an opening <code>{</code> or a string that is never closed
+(<code>{item.title</code>, <code>{f:translate(key: 'label)}</code>) and parentheses that do not match
+(<code>{f:format.date(date: item.date}</code>, <code>{f:count(subject: items))}</code>). Fluid does not fail on these, it prints the
+expression as plain text. In <code>&lt;script&gt;</code> and <code>&lt;style&gt;</code> only clear Fluid expressions are checked;
+<code>&lt;f:comment&gt;</code> and CDATA sections are skipped.</body></html>

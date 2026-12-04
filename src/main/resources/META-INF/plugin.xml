@@ -24,7 +24,9 @@
       setting, <code>userFunc</code> classes and methods, data processors, <code>@import</code> paths with <code>*</code>. Hover shows
       the property documentation.</li>
   <li><b>Checks</b>: unclosed blocks, missing imports, undefined constants, and deprecated <code>&lt;INCLUDE_TYPOSCRIPT:</code> with a
-      quick-fix to <code>@import</code>.</li>
+      quick-fix to <code>@import</code>. Spell checking in comments.</li>
+  <li><b>Type hints</b> in comments for objects whose type is not assigned in the project: <code># @var plugin.tx_shop.settings.title stdWrap</code>
+      or, inside a block, <code>@var .tx_shop TEXT</code> - completion then offers the properties of that type.</li>
 </ul>
 
 <h3>Fluid templates and components</h3>
@@ -54,7 +56,8 @@
       PHP (<code>assign()</code>, <code>assignMultiple()</code>, <code>$processedData[]</code>) for templates.</li>
   <li><b>Inline syntax</b>: highlighting of <code>{item.title -&gt; f:format.case(mode: 'upper')}</code> (variables, ViewHelpers,
       arguments, strings, operators), completion of ViewHelpers, arguments and variables (including Extbase <code>assign()</code> and
-      TypoScript <code>variables</code>), documentation of inline arguments, unknown ViewHelpers marked as errors, intentions to switch
+      TypoScript <code>variables</code>), documentation of inline arguments, unknown ViewHelpers marked as errors, syntax errors (unclosed <code>{</code> or string, missing
+      <code>)</code>) marked, the matching brace highlighted at the caret, intentions to switch
       between inline and tag syntax and to turn HTML comments into <code>&lt;f:comment&gt;</code>.</li>
   <li><b>Extbase</b>: a gutter icon leads from <code>listAction()</code> to <code>Templates/&lt;Controller&gt;/List.html</code> and back.</li>
   <li><code>EXT:</code> paths are clickable in every file.</li>
@@ -113,6 +116,7 @@ TYPO3 is a registered trademark of the TYPO3 Association; this plugin is not aff
     <depends>com.intellij.modules.xml</depends>
     <depends>com.jetbrains.php</depends>
     <depends>org.jetbrains.plugins.yaml</depends>
+    <depends optional="true" config-file="t3toolkit-spellchecker.xml">com.intellij.modules.spellchecker</depends>
 
     <extensions defaultExtensionNs="com.intellij">
         <errorHandler implementation="com.intellij.diagnostic.JetBrainsMarketplaceErrorReportSubmitter"/>
@@ -197,6 +201,9 @@ TYPO3 is a registered trademark of the TYPO3 Association; this plugin is not aff
         <localInspection language="HTML" shortName="T3FluidUnknownViewHelper" groupName="T3 Toolkit"
                          displayName="Fluid: unknown ViewHelper" enabledByDefault="true" level="ERROR"
                          implementationClass="app.heckit.ide.t3toolkit.fluid.FluidUnknownViewHelperInspection"/>
+        <localInspection language="HTML" shortName="T3FluidSyntax" groupName="T3 Toolkit"
+                         displayName="Fluid: syntax error in inline expression" enabledByDefault="true" level="WARNING"
+                         implementationClass="app.heckit.ide.t3toolkit.fluid.FluidSyntaxInspection"/>
         <intentionAction>
             <language>HTML</language>
             <className>app.heckit.ide.t3toolkit.fluid.FluidInlineToTagIntention</className>
